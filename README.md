@@ -44,7 +44,7 @@
 
 ## API
 
-### src/types.ts — 核心类型
+### types.py — 核心类型
 
 - **MEvent** — 事件节点 (user_query / tool_call / ai_response / error)，含 metadata (toolName, parameters, result, success, duration, timestamp)
 - **EventChain** — 完整 Query→Plan→ToolCalls→Response 过程，含 userIntent, events, toolSequence, outcome, embedding
@@ -52,57 +52,55 @@
 - **RetrievalResult** — 向量检索结果 (chain + score)
 - **StorageConfig** — 存储层配置 (lanceDbPath + graphLogPath)
 
-### src/storage.ts — 存储层
+### storage.py — 存储层
 
 LanceDB 向量检索 + 本地知识图谱文件。
 
-```typescript
-class Storage {
-  constructor(config: StorageConfig)
-  init(): Promise<void>
-  close(): Promise<void>
+```python
+class Storage:
+    def __init__(self, config: StorageConfig): ...
+    async def init(self): ...
+    async def close(self): ...
 
-  // LanceDB 向量存储 (表 "event_chains"，首次写入自动建表)
-  // 存储: id, taskId, userIntent, toolSequence(JSON), outcome, timestamp, chainJson, vector
-  saveEventChain(chain: EventChain): Promise<void>
+    # LanceDB 向量存储 (表 "event_chains"，首次写入自动建表)
+    # 存储: id, taskId, userIntent, toolSequence(JSON), outcome, timestamp, chainJson, vector
+    async def save_event_chain(self, chain: EventChain): ...
 
-  // ANN 近似检索, score = 1 / (1 + distance)
-  searchSimilar(embedding: number[], topK?: number): Promise<RetrievalResult[]>
+    # ANN 近似检索, score = 1 / (1 + distance)
+    async def search_similar(self, embedding: list[float], top_k: int = 5) -> list[RetrievalResult]: ...
 
-  // 图谱持久化
-  saveGraph(chainId: string, nodes: GraphNode[], rels: GraphRelationship[]): Promise<void>
-  queryByIntent(intentLabel: string): Promise<GraphNode[]>
-}
+    # 图谱持久化
+    async def save_graph(self, chain_id: str, nodes: list[GraphNode], rels: list[GraphRelationship]): ...
+    async def query_by_intent(self, intent_label: str) -> list[GraphNode]: ...
 ```
 
-### src/processor.ts — 事件链构建 + Query 检索
+### processor.py — 事件链构建 + Query 检索
 
-核心处理器，管理 `activeChains: Map<taskId, EventChain>`。
+核心处理器，管理 `active_chains: dict[taskId, EventChain]`。
 
-```typescript
-class Processor {
-  constructor(config: StorageConfig)
-  init(): Promise<void>
-  close(): Promise<void>
+```python
+class Processor:
+    def __init__(self, config: StorageConfig): ...
+    async def init(self): ...
+    async def close(self): ...
 
-  onMessageReceived(event): Promise<RetrievalResult[]>   // 向量检索 + 创建 EventChain
-  onReplyDispatch(event): void                            // 获取或创建 EventChain
-  onBeforeToolCall(event): void                           // 追加 tool_call 事件
-  onAfterToolCall(event): void                            // 回填同 toolCall 的 result
-  onAgentEnd(event): Promise<void>                        // 打分 → 保存 → 建图 → 清理
-}
+    async def on_message_received(self, event) -> list[RetrievalResult]: ...   # 向量检索 + 创建 EventChain
+    def on_reply_dispatch(self, event): ...                                      # 获取或创建 EventChain
+    def on_before_tool_call(self, event): ...                                    # 追加 tool_call 事件
+    def on_after_tool_call(self, event): ...                                     # 回填同 toolCall 的 result
+    async def on_agent_end(self, event): ...                                     # 打分 → 保存 → 建图 → 清理
 ```
 
-### src/logger.ts — JSON Lines 日志
+### logger.py — JSON Lines 日志
 
-```typescript
-function log(category: string, message: string, data?: any): void
+```python
+def log(category: str, message: str, data: dict | None = None): ...
 ```
 
 ## 测试
 
 ```bash
-npm test
-npx vitest run test/simulate.test.ts
-npx vitest run test/retrieval.test.ts --reporter=verbose
+pytest
+pytest test/test_simulate.py
+pytest test/test_retrieval.py -v
 ```

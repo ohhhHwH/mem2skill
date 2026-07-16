@@ -5,7 +5,7 @@
 *.mp4
 
 # floder
-tem/
+temp/
 ref/
 test/output/
 .claude/
