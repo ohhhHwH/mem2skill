@@ -8,6 +8,7 @@
 tem/
 ref/
 test/output/
+/.claude
 
 # Node
 node_modules/
